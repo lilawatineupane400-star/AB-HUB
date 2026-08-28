@@ -1,0 +1,216 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+local character = player.Character or player.CharacterAdded:Wait()
+player.CharacterAdded:Connect(function(char)
+	character = char
+end)
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "AB Hub"
+gui.ResetOnSpawn = false
+gui.Parent = player.PlayerGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0,300,0,220)
+frame.Position = UDim2.new(0.05,0,0.25,0)
+frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+frame.BorderSizePixel = 0
+frame.Parent = gui
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0,35)
+title.Text = "AB Hub"
+title.TextColor3 = Color3.new(1,1,1)
+title.BackgroundColor3 = Color3.fromRGB(45,45,45)
+title.Parent = frame
+
+-- Minimize Button
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0,30,0,30)
+minBtn.Position = UDim2.new(1,-35,0,2)
+minBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+minBtn.TextColor3 = Color3.new(1,1,1)
+minBtn.Text = "-"
+minBtn.Parent = title
+
+local function createButton(text,y)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0.9,0,0,35)
+	b.Position = UDim2.new(0.05,0,0,y)
+	b.Text = text
+	b.Parent = frame
+	return b
+end
+
+local infJump = false
+local noclip = false
+local forceSpeed = false
+
+local jumpBtn = createButton("Infinite Jump: OFF",45)
+local noclipBtn = createButton("Noclip: OFF",90)
+
+local speedBox = Instance.new("TextBox")
+speedBox.Size = UDim2.new(0.9,0,0,35)
+speedBox.Position = UDim2.new(0.05,0,0,135)
+speedBox.PlaceholderText = "WalkSpeed (1-200)"
+speedBox.Text = ""
+speedBox.Parent = frame
+
+-- Speed Buttons
+local applyBtn = Instance.new("TextButton")
+applyBtn.Size = UDim2.new(0.43,0,0,35)
+applyBtn.Position = UDim2.new(0.05,0,0,180)
+applyBtn.Text = "Apply Speed"
+applyBtn.Parent = frame
+
+local forceBtn = Instance.new("TextButton")
+forceBtn.Size = UDim2.new(0.43,0,0,35)
+forceBtn.Position = UDim2.new(0.52,0,0,180)
+forceBtn.Text = "Force Apply: OFF"
+forceBtn.Parent = frame
+
+-- Drag System
+local dragging = false
+local dragInput
+local dragStart
+local startPos
+
+local function update(input)
+	local delta = input.Position - dragStart
+	frame.Position = UDim2.new(
+		startPos.X.Scale,
+		startPos.X.Offset + delta.X,
+		startPos.Y.Scale,
+		startPos.Y.Offset + delta.Y
+	)
+end
+
+title.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+	or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+title.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement
+	or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if dragging and input == dragInput then
+		update(input)
+	end
+end)
+
+local minimized = false
+local normalSize = frame.Size
+
+minBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+
+	if minimized then
+		TweenService:Create(
+			frame,
+			TweenInfo.new(0.2),
+			{Size=UDim2.new(0,300,0,35)}
+		):Play()
+
+		jumpBtn.Visible = false
+		noclipBtn.Visible = false
+		speedBox.Visible = false
+		applyBtn.Visible = false
+		forceBtn.Visible = false
+		minBtn.Text = "+"
+	else
+		TweenService:Create(
+			frame,
+			TweenInfo.new(0.2),
+			{Size=normalSize}
+		):Play()
+
+		jumpBtn.Visible = true
+		noclipBtn.Visible = true
+		speedBox.Visible = true
+		applyBtn.Visible = true
+		forceBtn.Visible = true
+		minBtn.Text = "-"
+	end
+end)
+
+jumpBtn.MouseButton1Click:Connect(function()
+	infJump = not infJump
+	jumpBtn.Text = "Infinite Jump: "..(infJump and "ON" or "OFF")
+end)
+
+noclipBtn.MouseButton1Click:Connect(function()
+	noclip = not noclip
+	noclipBtn.Text = "Noclip: "..(noclip and "ON" or "OFF")
+end)
+
+UIS.JumpRequest:Connect(function()
+	if infJump and character and character:FindFirstChildOfClass("Humanoid") then
+		character:FindFirstChildOfClass("Humanoid"):ChangeState(
+			Enum.HumanoidStateType.Jumping
+		)
+	end
+end)
+
+RunService.Stepped:Connect(function()
+	if noclip and character then
+		for _,v in pairs(character:GetDescendants()) do
+			if v:IsA("BasePart") then
+				v.CanCollide = false
+			end
+		end
+	end
+end)
+
+-- Apply Speed Once
+applyBtn.MouseButton1Click:Connect(function()
+	local speed = tonumber(speedBox.Text)
+
+	if speed and speed >= 1 and speed <= 200 then
+		local hum = character and character:FindFirstChildOfClass("Humanoid")
+
+		if hum then
+			hum.WalkSpeed = speed
+		end
+	end
+end)
+
+-- Toggle Force Apply
+forceBtn.MouseButton1Click:Connect(function()
+	forceSpeed = not forceSpeed
+	forceBtn.Text = "Force Apply: "..(forceSpeed and "ON" or "OFF")
+end)
+
+-- Continuously Force Speed
+RunService.Heartbeat:Connect(function()
+	if forceSpeed and character then
+		local speed = tonumber(speedBox.Text)
+
+		if speed and speed >= 1 and speed <= 200 then
+			local hum = character:FindFirstChildOfClass("Humanoid")
+
+			if hum and hum.WalkSpeed ~= speed then
+				hum.WalkSpeed = speed
+			end
+		end
+	end
+end)
